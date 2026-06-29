@@ -132,24 +132,6 @@ See each component's README for the full command-line reference, SLURM runner
 
 ---
 
-## Citing
-
-If you use this benchmark, please cite the paper:
-
-```bibtex
-@article{abedinia2026hybrid,
-  title   = {When is Hybrid Better? Hardware-Aware Benchmarking of Single and Dual
-             Visual Backbones for Real-Time Driving Scenario Video Understanding},
-  author  = {Abedinia, Aydin and Lazzaroni, Luca and Berta, Riccardo and
-             Fresta, Matteo and Ballout, Hadi and Pighetti, Alessandro and
-             Bellotti, Francesco},
-  journal = {IEEE Journal on Emerging and Selected Topics in Circuits and Systems},
-  year    = {2026}
-}
-```
-
----
-
 ## License
 
 Released under the [MIT License](LICENSE).
