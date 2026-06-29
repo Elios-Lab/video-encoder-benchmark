@@ -1,5 +1,5 @@
 """train.py — Single-file hardware-aware benchmark for the JETCAS paper
-"Is Hybrid Better? Hardware-Aware Benchmarking of Single and Dual Visual
+"When is Hybrid Better? Hardware-Aware Benchmarking of Single and Dual Visual
 Backbones for Real-Time Driving Video Understanding."
 
 NOTE: This repository covers the H100 / server profiling pipeline only. The
@@ -123,20 +123,24 @@ def _load_dotenv() -> None:
     """Load ``KEY=VALUE`` pairs from a local ``.env`` file into ``os.environ``.
 
     This keeps gated-model credentials (``HF_TOKEN``) and other secrets out of
-    source control and out of SLURM submission scripts. Existing environment
-    variables are never overwritten (``setdefault`` semantics). Missing or
-    malformed lines are silently ignored.
+    source control and out of SLURM submission scripts. Looks first beside this
+    script, then in the repository root (one level up), so a single shared
+    ``.env`` works for every sub-benchmark. Existing environment variables are
+    never overwritten (``setdefault`` semantics). Missing or malformed lines are
+    silently ignored.
     """
-    env_file = os.path.join(os.path.dirname(os.path.abspath(__file__)), ".env")
-    if not os.path.isfile(env_file):
-        return
-    with open(env_file, encoding="utf-8") as fh:
-        for line in fh:
-            line = line.strip()
-            if not line or line.startswith("#") or "=" not in line:
-                continue
-            key, value = line.split("=", 1)
-            os.environ.setdefault(key.strip(), value.strip())
+    here = os.path.dirname(os.path.abspath(__file__))
+    for env_file in (os.path.join(here, ".env"),
+                     os.path.join(os.path.dirname(here), ".env")):
+        if not os.path.isfile(env_file):
+            continue
+        with open(env_file, encoding="utf-8") as fh:
+            for line in fh:
+                line = line.strip()
+                if not line or line.startswith("#") or "=" not in line:
+                    continue
+                key, value = line.split("=", 1)
+                os.environ.setdefault(key.strip(), value.strip())
 
 
 _load_dotenv()
@@ -2230,8 +2234,8 @@ def parse_args() -> argparse.Namespace:
     # batch 256 (CARLA) / 32 (DAAD), and a single seed-42 deterministic run.
     if args.dataset == "carla":
         if args.data_root is None:
-            args.data_root = os.environ.get(
-                "CARLA_DATA_ROOT", "/gpfs/scratch/acw774/data_balance")
+            # No built-in default: set CARLA_DATA_ROOT (or pass --data_root).
+            args.data_root = os.environ.get("CARLA_DATA_ROOT")
         if args.num_frames is None:
             args.num_frames = 3            # paper §III-A: T=3 (0.0/0.5/1.0 s)
         if args.data_frac is None:
@@ -2249,10 +2253,8 @@ def parse_args() -> argparse.Namespace:
         # paper §III-C: batch size 256 for CARLA (argparse default already 256)
     elif args.dataset == "daad":
         if args.data_root is None:
-            args.data_root = os.environ.get(
-                "DAAD_DATA_ROOT",
-                "/data/home/acw774/pighetti/benchmark/"
-                "DAAD_X_ALL_SAMPLES_FRONT_FRAMES")
+            # No built-in default: set DAAD_DATA_ROOT (or pass --data_root).
+            args.data_root = os.environ.get("DAAD_DATA_ROOT")
         if args.num_frames is None:
             args.num_frames = 3            # paper §III-A: T=3, same rule as CARLA
         if args.data_frac is None:
@@ -2345,8 +2347,9 @@ def _print_startup_banner(args: argparse.Namespace) -> None:
     """Print a concise startup summary of env vars, resolved config, and args."""
     sep = "=" * 70
     has_token = bool(os.environ.get("HF_TOKEN") or os.environ.get("HUGGING_FACE_HUB_TOKEN"))
-    token_disp = ("SET (" + (os.environ.get("HF_TOKEN") or "")[:8] + "…)"
-                  if has_token else "NOT SET — gated models (DINOv3, Qwen3-VL) will fail")
+    # Never echo any of the token value — these logs land in shared SLURM .o files.
+    token_disp = ("SET" if has_token
+                  else "NOT SET — gated models (DINOv3, Qwen3-VL) will fail")
     lines = [
         sep,
         "  BENCHMARK STARTUP",

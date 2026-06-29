@@ -7,13 +7,25 @@ hardware numbers (Table: *Jetson Orin Nano edge hardware benchmark*): directly
 measured throughput (img/s), active board power (W), and energy per frame
 (mJ/frame) for the five frozen visual backbones at FP32 / FP16 / weight-only INT8.
 
-The high-end **H100 / server** accuracy + profiling pipeline lives in the
-[repository root](../README.md) (`train.py`). This folder is the edge half of the
-same methodology.
+The high-end **H100 / server** accuracy + profiling pipeline lives in
+[`../carla-benchmark/`](../carla-benchmark/) (`train.py`). This folder is the
+edge half of the same methodology.
 
 > **Frame protocol:** `T=3` early-anticipation window, matching the paper and the
 > server pipeline. Per-frame energy is reported, so it is comparable across both
 > platforms.
+
+> **Feature extraction differs from the server pipeline for two backbones**, to
+> fit the 8 GB Orin Nano:
+> - **CLIP** uses the 512-d contrastive image embedding (`get_image_features`),
+>   whereas `../carla-benchmark/` reads the 768-d pooled ViT token.
+> - **Qwen3-VL** loads only its **vision tower** (≈1024-d) — the full
+>   multimodal model (2048-d on the server) cannot fit on 8 GB.
+>
+> Throughput / power / energy are unaffected, but the CLIP and Qwen3-VL
+> **accuracy-retention** rows therefore come from a different feature width than
+> the H100 rows and are not a like-for-like accuracy comparison for those two.
+> (DINOv2, DINOv3, SigLIP-2 use the same 768-d token on both platforms.)
 
 ---
 

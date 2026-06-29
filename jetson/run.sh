@@ -11,9 +11,13 @@ if [ -f "$(dirname "$0")/.env" ]; then
     set +o allexport
 fi
 
-# Default data root — override by passing as first arg or setting DATA_ROOT in .env
-DATA_ROOT="${1:-${DATA_ROOT:-/home/jetson/aydin/dataset}}"
+# Data root — pass as the first arg or set DATA_ROOT in .env (no built-in default).
+DATA_ROOT="${1:-${DATA_ROOT:-}}"
 if [ $# -ge 1 ]; then shift; fi
+if [ -z "${DATA_ROOT}" ]; then
+    echo "[error] DATA_ROOT is unset. Pass it as the first argument or set it in .env." >&2
+    exit 1
+fi
 
 ADDITIONAL_ARGS=("$@")
 

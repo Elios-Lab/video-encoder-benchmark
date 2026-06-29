@@ -1,6 +1,16 @@
 # Output directories
 hw_out/
 hw_out_*/
+out_daad16/
+out/
+out_*/
+feat_cache/
+
+# Model / tensor caches (e.g. jetson/qwen3vl_vision_tower.pt ~500 MB, feat caches)
+*.pt
+
+# Local Claude Code settings
+.claude/
 
 # Secrets / environment (keep .env.example tracked)
 .env

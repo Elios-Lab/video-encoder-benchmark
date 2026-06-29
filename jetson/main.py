@@ -65,20 +65,22 @@ from typing import Optional
 os.environ.setdefault("PYTORCH_CUDA_ALLOC_CONF", "expandable_segments:True")
 
 # ---- .env loader (so secrets stay out of source/SLURM scripts) ---------------
-_env_file = os.path.join(os.path.dirname(os.path.abspath(__file__)), ".env")
-if os.path.isfile(_env_file):
-    with open(_env_file) as _ef:
-        for _line in _ef:
-            _line = _line.strip()
-            if _line and not _line.startswith("#") and "=" in _line:
-                _k, _v = _line.split("=", 1)
-                os.environ.setdefault(_k.strip(), _v.strip())
+# Checked beside this script first, then the repository root (one level up), so a
+# single shared .env works for every sub-benchmark.
+_here = os.path.dirname(os.path.abspath(__file__))
+for _env_file in (os.path.join(_here, ".env"), os.path.join(_here, "..", ".env")):
+    if os.path.isfile(_env_file):
+        with open(_env_file) as _ef:
+            for _line in _ef:
+                _line = _line.strip()
+                if _line and not _line.startswith("#") and "=" in _line:
+                    _k, _v = _line.split("=", 1)
+                    os.environ.setdefault(_k.strip(), _v.strip())
 
 import numpy as np
 import torch
 import torch.nn as nn
-import torch.nn.functional as F
-from torch.utils.data import DataLoader, Dataset, TensorDataset
+from torch.utils.data import DataLoader, TensorDataset
 from PIL import Image
 from sklearn.metrics import (f1_score, accuracy_score, precision_score,
                              recall_score)
@@ -104,13 +106,13 @@ BACKBONES = {
     "clip":    dict(hf_id="openai/clip-vit-base-patch16",
                     mean=(0.48145466, 0.4578275, 0.40821073),
                     std=(0.26862954, 0.26130258, 0.27577711),
-                    size=224, crop=False, family="clip", feat_dim=512),
+                    size=224, crop=False, family="clip", feat_dim=768),
     "siglip2": dict(hf_id="google/siglip2-base-patch16-224",
                     mean=(0.5, 0.5, 0.5), std=(0.5, 0.5, 0.5),
                     size=224, crop=False, family="siglip", feat_dim=768),
     "qwen3vl": dict(hf_id="Qwen/Qwen3-VL-2B-Instruct",
                     mean=None, std=None, size=None, crop=None,
-                    family="qwen", feat_dim=1024),
+                    family="qwen", feat_dim=2048),
 }
 
 # INT8 path preference per family: which to try FIRST.
