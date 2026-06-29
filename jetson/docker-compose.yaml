@@ -1,0 +1,53 @@
+services:
+  benchmark:
+    build:
+      context: .
+      args:
+        # torch 2.7 Jetson image — needed for DINOv3/Qwen3-VL. Override in .env.
+        BASE_IMAGE: ${BASE_IMAGE:-dustynv/pytorch:2.7-r36.4.0}
+    image: benchmark-jetson:latest
+
+    # Expose the Jetson iGPU. `runtime: nvidia` is the supported path on Tegra
+    # (the deploy.devices syntax used for discrete GPUs does not apply here).
+    runtime: nvidia
+
+    env_file:
+      - .env
+
+    environment:
+      # Disable PyTorch's expandable_segments allocator on Tegra. It uses the
+      # CUDA VMM API + NVML, which Jetson's NvMap/unified-memory stack doesn't
+      # fully support — causing "NvMapMemAllocInternalTagged error 12" and
+      # "NVML_SUCCESS == r INTERNAL ASSERT FAILED (CUDACachingAllocator)" on
+      # every model load. The legacy cudaMalloc path works fine. (Overrides the
+      # image's ENV at runtime, so this takes effect without a rebuild.)
+      - PYTORCH_CUDA_ALLOC_CONF=expandable_segments:False
+
+    volumes:
+      # Dataset (train/val/test class folders) — read-only inside the container.
+      - ${DATA_ROOT:?set DATA_ROOT in .env to your data_root path}:/data:ro
+      # Benchmark output (JSON per backbone + latex_tables.txt).
+      - ./hw_out:/app/hw_out
+      # Cache HF checkpoints across runs so models download only once.
+      - hf_cache:/app/.cache/huggingface
+      # Real board power via jtop: connect to the host's jetson-stats service.
+      # Requires `sudo systemctl enable --now jtop.service` on the host.
+      - /run/jtop.sock:/run/jtop.sock
+      # INA3221 sysfs fallback — used if jtop.sock is unavailable.
+      # Also exposes /sys/firmware so Tegra platform detection works.
+      - /sys/class/hwmon:/sys/class/hwmon:ro
+      - /sys/firmware:/sys/firmware:ro
+
+    # Run the full edge benchmark suite (all ViT backbones + Qwen3-VL, then
+    # aggregate). This mirrors the image's default CMD; keep it explicit so the
+    # data root is passed. To run a single backbone for fast iteration, override,
+    # e.g.  `docker compose run --rm benchmark python3 main.py --backbone dinov3 \
+    #        --data_root /data --out_dir /app/hw_out --num_frames 3`.
+    command: ["bash", "run.sh", "/data"]
+
+    # Long extraction loops; keep stdout flowing.
+    tty: true
+    init: true
+
+volumes:
+  hf_cache:
